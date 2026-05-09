@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__n8n-mcp__n8n_health_check",
+      "mcp__n8n-mcp__search_nodes",
+      "mcp__n8n-mcp__get_node",
+      "mcp__n8n-mcp__n8n_update_partial_workflow",
+      "mcp__n8n-mcp__validate_workflow",
+      "mcp__n8n-mcp__n8n_update_full_workflow",
+      "mcp__n8n-mcp__n8n_manage_credentials",
+      "Bash(vercel *)"
+    ]
+  }
+}

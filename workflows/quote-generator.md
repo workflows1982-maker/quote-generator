@@ -35,12 +35,58 @@ Set to: `Respond to Webhook → Using Respond to Webhook Node`
 
 ## Workflow Steps
 
-1. **Webhook** — receives POST, extracts `projectDescription`, `estimatedHours`, `clientType`
-2. **Set node** — calculate `totalPrice` based on `estimatedHours × rate` for the client type
-3. **AI Agent / Claude node** — generate `description` and `breakdown` from the project description
-   - Prompt: "Given this project: {projectDescription}, write a 2–3 sentence professional quote summary and 3–5 line items for what's included."
-4. **Set node** — assemble final response object
-5. **Respond to Webhook** — return JSON response
+1. **Webhook** — POST trigger, path `quote-generator`. Response Mode: *Using 'Respond to Webhook' Node*. Body lives at `$json.body`.
+2. **Basic LLM Chain** — wired to:
+   - **Anthropic Chat Model** sub-node (model: `claude-sonnet-4-6` or latest, temperature 0.4)
+   - **Structured Output Parser** sub-node enforcing the schema below
+
+   **System prompt:**
+   ```
+   You are a professional quoting assistant for a software agency.
+   Given a project description, estimated hours, and client type, return ONLY a JSON
+   object — no markdown fences, no commentary.
+
+   Pick the hourly rate within the range for the client type, based on project complexity:
+   - SMB: 75–100 USD/hr
+   - Startup: 60–80 USD/hr
+   - Enterprise: 120–150 USD/hr
+
+   JSON shape:
+   {
+     "rate": number,
+     "description": "2–3 sentence professional summary",
+     "breakdown": ["3–5 short line items"],
+     "currency": "USD"
+   }
+   ```
+
+   **User prompt:**
+   ```
+   Project: {{ $json.body.projectDescription }}
+   Hours: {{ $json.body.estimatedHours }}
+   Client type: {{ $json.body.clientType }}
+   ```
+
+3. **Code node — Assemble Quote** (JavaScript):
+   ```javascript
+   const ai = $input.first().json.output ?? $input.first().json;
+   const body = $('Webhook').first().json.body;
+
+   const totalPrice = Number((ai.rate * Number(body.estimatedHours)).toFixed(2));
+   const validUntil = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+
+   return [{
+     json: {
+       totalPrice,
+       currency: ai.currency || 'USD',
+       description: ai.description,
+       breakdown: ai.breakdown,
+       validUntil
+     }
+   }];
+   ```
+
+4. **Respond to Webhook** — Respond With: *JSON*, Response Body: `={{ $json }}`
 
 ## Output Payload (returned to frontend)
 
@@ -87,7 +133,9 @@ Or use `tools/test-quote.ts` from the project root.
 
 ## n8n Workflow ID / URL
 
-> Fill in once deployed:
-> - Workflow ID: `___`
-> - Webhook path: `/webhook/quote-generator`
-> - Production URL: `https://___`
+- Workflow ID: `1EI6QiuNxfWcwljE`
+- Webhook path: `/webhook/quote-generator`
+- Production URL: `https://workflows1982.app.n8n.cloud/webhook/quote-generator`
+- n8n instance: `https://workflows1982.app.n8n.cloud`
+- Anthropic credential: `Anthropic account` (id `TthydDryR4TOoSi7`)
+- Deployed: 2026-05-08
